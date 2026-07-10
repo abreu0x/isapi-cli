@@ -16,6 +16,7 @@ classifiers = [
 ]
 dependencies = [
   "typer>=0.15",
+  "httpx>=0.28",
 ]
 
 [project.scripts]
@@ -27,6 +28,7 @@ dev = [
   "pytest-cov>=6.0",
   "ruff>=0.9",
   "mypy>=1.14",
+  "respx>=0.22",
 ]
 
 [build-system]
