@@ -83,7 +83,11 @@ def snapshot(
     with _session(host, username, password, insecure=insecure, timeout=timeout) as client:
         data = client.get_snapshot(channel)
     target = output or Path(f"snapshot-ch{channel}.jpg")
-    target.write_bytes(data)
+    try:
+        target.write_bytes(data)
+    except OSError as exc:
+        typer.echo(f"erro: não consegui escrever {target} ({exc})", err=True)
+        raise typer.Exit(code=1) from exc
     typer.echo(f"snapshot salvo: {target} ({len(data)} bytes)")
 
 

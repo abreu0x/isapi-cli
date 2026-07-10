@@ -23,13 +23,26 @@ CREDS = ["--host", "cam.local", "--username", "admin", "--password", "secret", "
 @respx.mock
 def test_snapshot_writes_file(tmp_path: Path) -> None:
     respx.get(f"{BASE}/ISAPI/Streaming/channels/201/picture").mock(
-        return_value=httpx.Response(200, content=b"\xff\xd8jpeg\xff\xd9"),
+        return_value=httpx.Response(
+            200, headers={"Content-Type": "image/jpeg"}, content=b"\xff\xd8jpeg\xff\xd9"
+        ),
     )
     out = tmp_path / "snap.jpg"
     result = runner.invoke(app, ["snapshot", *CREDS, "--channel", "2", "--output", str(out)])
     assert result.exit_code == 0, result.output
     assert out.read_bytes() == b"\xff\xd8jpeg\xff\xd9"
     assert "snapshot salvo" in result.stdout
+
+
+@respx.mock
+def test_snapshot_write_error_humanized(tmp_path: Path) -> None:
+    # Falha de escrita (--output é um diretório) não pode virar traceback cru.
+    respx.get(f"{BASE}/ISAPI/Streaming/channels/101/picture").mock(
+        return_value=httpx.Response(200, headers={"Content-Type": "image/jpeg"}, content=b"x"),
+    )
+    result = runner.invoke(app, ["snapshot", *CREDS, "--output", str(tmp_path)])
+    assert result.exit_code == 1
+    assert "erro: não consegui escrever" in result.output
 
 
 @respx.mock
@@ -123,7 +136,7 @@ def test_zoom_continuous_move() -> None:
 @respx.mock
 def test_password_from_env() -> None:
     respx.get(f"{BASE}/ISAPI/Streaming/channels/101/picture").mock(
-        return_value=httpx.Response(200, content=b"jpeg"),
+        return_value=httpx.Response(200, headers={"Content-Type": "image/jpeg"}, content=b"jpeg"),
     )
     result = runner.invoke(
         app,
