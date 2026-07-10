@@ -38,17 +38,34 @@ InsecureOpt = Annotated[
     bool,
     typer.Option("--insecure", help="Desliga a verificação TLS (câmera com cert self-signed)"),
 ]
+TimeoutOpt = Annotated[float, typer.Option(help="Timeout de conexão/leitura em segundos")]
 ChannelOpt = Annotated[int, typer.Option(help="Canal (>= 1)")]
 
 
+def _humanize(exc: Exception, host: str) -> str:
+    """Traduz a exceção de transporte em uma frase acionável (sem stack trace)."""
+    if isinstance(exc, httpx.HTTPStatusError):
+        code = exc.response.status_code
+        if code == 401:
+            return "autenticação falhou (usuário/senha incorretos?)"
+        return f"câmera respondeu HTTP {code}"
+    if isinstance(exc, httpx.ConnectError):
+        return f"não consegui conectar em {host} (host/porta/TLS?)"
+    if isinstance(exc, httpx.TimeoutException):
+        return f"timeout falando com {host}"
+    return str(exc)  # IsapiError e demais httpx.HTTPError
+
+
 @contextmanager
-def _session(host: str, username: str, password: str, *, insecure: bool) -> Iterator[IsapiClient]:
+def _session(
+    host: str, username: str, password: str, *, insecure: bool, timeout: float
+) -> Iterator[IsapiClient]:
     """Abre um `IsapiClient` e traduz falhas de rede/protocolo em saída amigável."""
     try:
-        with IsapiClient(host, username, password, verify=not insecure) as client:
+        with IsapiClient(host, username, password, verify=not insecure, timeout=timeout) as client:
             yield client
     except (IsapiError, httpx.HTTPError) as exc:
-        typer.echo(f"erro: {exc}", err=True)
+        typer.echo(f"erro: {_humanize(exc, host)}", err=True)
         raise typer.Exit(code=1) from exc
 
 
@@ -60,9 +77,10 @@ def snapshot(
     username: UserOpt = "admin",
     output: Annotated[Path | None, typer.Option(help="Arquivo de saída do JPEG")] = None,
     insecure: InsecureOpt = False,
+    timeout: TimeoutOpt = 10.0,
 ) -> None:
     """Baixa um snapshot JPEG do canal."""
-    with _session(host, username, password, insecure=insecure) as client:
+    with _session(host, username, password, insecure=insecure, timeout=timeout) as client:
         data = client.get_snapshot(channel)
     target = output or Path(f"snapshot-ch{channel}.jpg")
     target.write_bytes(data)
@@ -75,9 +93,10 @@ def events(
     password: PassOpt,
     username: UserOpt = "admin",
     insecure: InsecureOpt = False,
+    timeout: TimeoutOpt = 10.0,
 ) -> None:
     """Assina o alarm stream e imprime cada evento XML (Ctrl-C para parar)."""
-    with _session(host, username, password, insecure=insecure) as client:
+    with _session(host, username, password, insecure=insecure, timeout=timeout) as client:
         for event in client.iter_events():
             typer.echo(event)
 
@@ -90,9 +109,10 @@ def ptz(
     channel: ChannelOpt = 1,
     username: UserOpt = "admin",
     insecure: InsecureOpt = False,
+    timeout: TimeoutOpt = 10.0,
 ) -> None:
     """Move a câmera para um preset PTZ."""
-    with _session(host, username, password, insecure=insecure) as client:
+    with _session(host, username, password, insecure=insecure, timeout=timeout) as client:
         client.goto_preset(channel, preset)
     typer.echo(f"preset {preset} acionado no canal {channel}")
 
@@ -107,9 +127,10 @@ def zoom(
     amount: Annotated[int, typer.Option("--zoom", help="Zoom -100..100 (0 = parar)")] = 0,
     username: UserOpt = "admin",
     insecure: InsecureOpt = False,
+    timeout: TimeoutOpt = 10.0,
 ) -> None:
     """Movimento contínuo PTZ (usado para zoom); todos 0 = parar."""
-    with _session(host, username, password, insecure=insecure) as client:
+    with _session(host, username, password, insecure=insecure, timeout=timeout) as client:
         client.continuous_move(channel, pan=pan, tilt=tilt, zoom=amount)
     typer.echo("ok")
 

@@ -33,13 +33,53 @@ def test_snapshot_writes_file(tmp_path: Path) -> None:
 
 
 @respx.mock
-def test_snapshot_http_error_exits_nonzero() -> None:
+def test_snapshot_401_humanized() -> None:
     respx.get(f"{BASE}/ISAPI/Streaming/channels/101/picture").mock(
         return_value=httpx.Response(401),
     )
     result = runner.invoke(app, ["snapshot", *CREDS])
     assert result.exit_code == 1
-    assert "erro:" in result.output
+    assert "autenticação falhou" in result.output
+
+
+@respx.mock
+def test_snapshot_connect_error_humanized() -> None:
+    respx.get(f"{BASE}/ISAPI/Streaming/channels/101/picture").mock(
+        side_effect=httpx.ConnectError("boom"),
+    )
+    result = runner.invoke(app, ["snapshot", *CREDS])
+    assert result.exit_code == 1
+    assert "não consegui conectar em cam.local" in result.output
+
+
+@respx.mock
+def test_snapshot_timeout_humanized() -> None:
+    respx.get(f"{BASE}/ISAPI/Streaming/channels/101/picture").mock(
+        side_effect=httpx.ConnectTimeout("slow"),
+    )
+    result = runner.invoke(app, ["snapshot", *CREDS, "--timeout", "0.5"])
+    assert result.exit_code == 1
+    assert "timeout falando com cam.local" in result.output
+
+
+@respx.mock
+def test_snapshot_generic_http_error_humanized() -> None:
+    respx.get(f"{BASE}/ISAPI/Streaming/channels/101/picture").mock(
+        return_value=httpx.Response(500),
+    )
+    result = runner.invoke(app, ["snapshot", *CREDS])
+    assert result.exit_code == 1
+    assert "câmera respondeu HTTP 500" in result.output
+
+
+@respx.mock
+def test_events_isapi_error_humanized() -> None:
+    respx.get(f"{BASE}/ISAPI/Event/notification/alertStream").mock(
+        return_value=httpx.Response(200, headers={"Content-Type": "multipart/mixed"}),
+    )
+    result = runner.invoke(app, ["events", *CREDS])
+    assert result.exit_code == 1
+    assert "boundary" in result.output
 
 
 @respx.mock

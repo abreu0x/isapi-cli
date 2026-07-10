@@ -48,7 +48,8 @@ A construção de paths (`endpoints.py`) é **pura** — separada do transporte,
 - [x] CLI tipada + endpoints ISAPI puros, testados (ruff/mypy/cov 98%)
 - [x] Cliente httpx com Digest auth + `respx` mock server nos testes
 - [x] CLI ligada à execução real (senha via env `ISAPI_PASSWORD`/prompt oculto)
-- [ ] Tratamento de erro humano refinado (paths v1/v2, timeouts, retry)
+- [x] Erros humanizados (401/conexão/timeout, sem stack trace) + `--timeout`
+- [ ] ~~retry / paths v1/v2~~ — adiado: retry mascara falha numa CLI; v1/v2 exige câmera real
 - [x] Workflow de publicação PyPI/TestPyPI (trusted publishing, OIDC sem token)
 - [ ] Registrar trusted publisher no PyPI + primeiro release + asciinema no README
 
