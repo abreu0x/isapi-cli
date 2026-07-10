@@ -41,7 +41,7 @@ A construção de paths (`endpoints.py`) é **pura** — separada do transporte,
 | Estilo & tipos | `ruff` + `mypy --strict` | ✅ em CI |
 | Unit + CLI + cobertura | `pytest` + `typer.testing` (≥ 80%) | ✅ 98% |
 | Execução real | `httpx` Digest + `respx` mock | ✅ |
-| Publicação | `pipx install isapi-cli` (PyPI) | _planejado_ |
+| Publicação | `pipx install isapi-cli` (PyPI, trusted publishing) | 🔧 workflow pronto |
 
 ## 🗺️ Roadmap
 
@@ -49,7 +49,19 @@ A construção de paths (`endpoints.py`) é **pura** — separada do transporte,
 - [x] Cliente httpx com Digest auth + `respx` mock server nos testes
 - [x] CLI ligada à execução real (senha via env `ISAPI_PASSWORD`/prompt oculto)
 - [ ] Tratamento de erro humano refinado (paths v1/v2, timeouts, retry)
-- [ ] Publicação no PyPI + asciinema no README
+- [x] Workflow de publicação PyPI/TestPyPI (trusted publishing, OIDC sem token)
+- [ ] Registrar trusted publisher no PyPI + primeiro release + asciinema no README
+
+## 📦 Publicação (trusted publishing)
+
+`publish.yml` usa OIDC — **nenhum token de API no repo**. Configuração manual única
+(nome `isapi-cli` verificado livre em PyPI e TestPyPI):
+
+1. **TestPyPI** → https://test.pypi.org/manage/account/publishing/ → _Add a pending publisher_:
+   owner `abreu0x`, repo `isapi-cli`, workflow `publish.yml`, environment `testpypi`.
+2. **PyPI** → https://pypi.org/manage/account/publishing/ → idem, environment `pypi`.
+3. Ensaio: Actions → **publish** → _Run workflow_ (publica no TestPyPI).
+4. Release real: criar um **GitHub Release** `v0.1.0` → dispara publish no PyPI.
 
 ## 🛠️ Stack
 
